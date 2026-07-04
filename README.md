@@ -1,41 +1,69 @@
 # quant-lob-lab
 
-A compact limit order book and matching engine written in C++17, with a replay
-tool, deterministic benchmark, and a small Python backtester built on top-of-book
-snapshots.
+This is a small project I made to understand how a basic order book works.
 
-I built it as a practical quant-dev style project: not a trading system, but a
-clean piece of market infrastructure that is easy to explain in interviews.
+I had heard terms like "limit order book", "matching engine", "market order",
+"spread", and "price-time priority", but I wanted to actually code a simple
+version instead of only reading about it.
 
-## What It Does
+This is not a real trading system. It is just a learning project.
 
-- Maintains separate bid and ask books.
-- Matches limit and market orders using price-time priority.
-- Supports partial fills and order cancellation by id.
-- Replays order-flow CSV files and writes trades plus top-of-book snapshots.
-- Benchmarks a deterministic mixed workload of limit, market, and cancel events.
-- Runs a simple market-making backtest from replay snapshots.
+## What This Project Does
 
-## Project Layout
+The project keeps track of buy orders and sell orders.
+
+For example:
+
+- someone wants to buy at price 100
+- someone wants to sell at price 99
+- since 100 is greater than 99, the orders can match
+- then a trade is created
+
+The matching engine supports:
+
+- limit orders
+- market orders
+- cancelling orders
+- partial fills
+- simple trade output
+- snapshots of best bid and best ask
+- a small benchmark
+- a simple Python backtest script
+
+## What I Used
+
+Main code is in C++17.
+
+I used:
+
+- `std::map` to keep price levels sorted
+- `std::list` to keep orders in FIFO order at the same price
+- `std::unordered_map` to find and cancel an order quickly by order id
+- Python scripts for generating data and doing a small backtest
+
+I used integer prices like `10000` instead of floating point values because
+prices should not have floating point rounding issues.
+
+## Folder Structure
 
 ```text
-include/lob/        public C++ headers
-src/                matching engine, replay CLI, benchmark
-tests/              assert-based C++ tests
-tools/              Python data generation and backtest scripts
-data/               small hand-written sample order stream
-docs/               implementation notes
+include/lob/   header files
+src/           C++ source files
+tests/         basic tests
+tools/         Python helper scripts
+data/          sample input CSV
+docs/          notes and sample run
 ```
 
-## Build
+## How To Build
 
-This project uses only a C++17 compiler, `make`, and Python 3.
+You need a C++17 compiler, `make`, and Python 3.
 
 ```bash
 make
 ```
 
-## Run The Tests
+## How To Run Tests
 
 ```bash
 make test
@@ -47,7 +75,25 @@ Expected output:
 all order book tests passed
 ```
 
-## Replay A Small Order Stream
+## Run A Small Example
+
+```bash
+make example
+```
+
+This reads `data/sample_orders.csv`, runs it through the matching engine, and
+writes output files inside `out/`.
+
+Some output files:
+
+```text
+out/trades.csv
+out/snapshots.csv
+out/backtest_report.txt
+out/backtest_fills.csv
+```
+
+## Run The Replay Tool Manually
 
 ```bash
 mkdir -p out
@@ -57,71 +103,7 @@ mkdir -p out
   --snapshot-every 1
 ```
 
-Trade output format:
-
-```text
-ts,aggressing_id,resting_id,side,price,qty
-```
-
-Snapshot output format:
-
-```text
-ts,best_bid,best_bid_qty,best_ask,best_ask_qty,spread,mid,live_orders
-```
-
-## Generate A Larger Stream
-
-```bash
-python3 tools/generate_order_flow.py data/generated_50k.csv --events 50000 --seed 7
-./build/lob_replay data/generated_50k.csv \
-  --trades out/generated_trades.csv \
-  --snapshots out/generated_snapshots.csv \
-  --snapshot-every 10
-```
-
-The generator is deterministic for a given seed, so benchmark and backtest runs
-are reproducible.
-
-## Benchmark
-
-```bash
-./build/lob_bench --events 250000 --seed 42
-```
-
-The benchmark prints throughput, average nanoseconds per event, live order count,
-and the final top of book. It is meant for comparing code changes on the same
-machine, not for making production latency claims.
-
-## Backtest
-
-Run the tiny market-making model on replay snapshots:
-
-```bash
-python3 tools/backtest_market_maker.py out/generated_snapshots.csv \
-  --output out/backtest_report.txt \
-  --trades out/backtest_fills.csv
-```
-
-The fill model is intentionally cautious. It only assumes a quote filled when
-the next observed mid-price moves through the quote. That keeps the backtest
-honest enough for a project while avoiding fake precision about queue position.
-
-## Design Notes
-
-The book uses:
-
-- `std::map` for sorted bid and ask price levels
-- `std::list` for FIFO order queues inside each price level
-- `std::unordered_map` from order id to list iterator for cancellation
-- integer price ticks instead of floating point prices
-
-See [docs/latency_notes.md](docs/latency_notes.md) for complexity notes and
-future improvements.
-
-See [docs/sample_run.md](docs/sample_run.md) for one complete local run with
-test, benchmark, replay, and backtest output.
-
-## CSV Input Format
+The input CSV format is:
 
 ```text
 ts,action,id,side,price,qty
@@ -131,21 +113,75 @@ ts,action,id,side,price,qty
 4,CANCEL,1,,,
 ```
 
-Actions:
+Here:
 
-- `LIMIT`: requires side, price, and quantity
-- `MARKET`: requires side and quantity
-- `CANCEL`: requires id only
+- `B` means buy
+- `S` means sell
+- `LIMIT` means order with a price
+- `MARKET` means execute immediately against available orders
+- `CANCEL` means remove an existing order
 
-Sides:
+## Generate More Data
 
-- `B`: buy
-- `S`: sell
+```bash
+python3 tools/generate_order_flow.py data/generated_50k.csv --events 50000 --seed 7
+```
 
-## Good Interview Talking Points
+Then replay it:
 
-- Why integer ticks are safer than doubles for prices.
-- Why a cancel index is necessary.
-- Why market data replay should be separated from matching logic.
-- What the benchmark includes and what it leaves out.
-- How to improve the design for a known tick range using a price ladder.
+```bash
+./build/lob_replay data/generated_50k.csv \
+  --trades out/generated_trades.csv \
+  --snapshots out/generated_snapshots.csv \
+  --snapshot-every 10
+```
+
+## Run Benchmark
+
+```bash
+./build/lob_bench --events 250000 --seed 42
+```
+
+On my machine, a smaller benchmark run processed around 4 million events per
+second. This is only a local synthetic benchmark, so I am not claiming this is
+production-level performance.
+
+## Backtest Script
+
+There is a small Python script which reads snapshots and tries a very simple
+market-making idea.
+
+```bash
+python3 tools/backtest_market_maker.py out/generated_snapshots.csv \
+  --output out/backtest_report.txt \
+  --trades out/backtest_fills.csv
+```
+
+This part is also only for learning. It is not a real trading strategy.
+
+## What I Learned
+
+While making this, I got a better idea of:
+
+- how buy and sell orders sit in an order book
+- how price-time priority works
+- why cancellation needs a fast lookup
+- why integer ticks are better than floating point prices
+- how a simple matching engine can be tested
+- how benchmark numbers should be explained carefully
+
+## Files To Read First
+
+If you are looking at the project for the first time, these are the useful files:
+
+- `src/order_book.cpp`
+- `include/lob/order_book.hpp`
+- `tests/order_book_tests.cpp`
+- `docs/latency_notes.md`
+- `docs/sample_run.md`
+
+## Note
+
+I made this project mainly to learn systems programming and quant development
+basics. It is intentionally small, so the code can be read and understood
+without needing a huge setup.
