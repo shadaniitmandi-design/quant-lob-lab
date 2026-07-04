@@ -1,0 +1,4 @@
+build/
+out/
+data/generated_*.csv
+.DS_Store
