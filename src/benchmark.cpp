@@ -38,7 +38,7 @@ lob::Side random_side(std::mt19937_64& rng) {
 int main(int argc, char** argv) {
     const auto options = parse_options(argc, argv);
 
-    lob::OrderBook book("BENCH");
+    lob::OrderBook book;
     std::mt19937_64 rng(options.seed);
     std::uniform_int_distribution<int> qty_dist(1, 40);
     std::uniform_int_distribution<int> price_offset(-20, 20);

@@ -2,16 +2,8 @@
 
 #include <algorithm>
 #include <limits>
-#include <sstream>
-#include <utility>
 
 namespace lob {
-
-OrderBook::OrderBook(std::string symbol) : symbol_(std::move(symbol)) {}
-
-const std::string& OrderBook::symbol() const {
-    return symbol_;
-}
 
 std::size_t OrderBook::live_order_count() const {
     return by_id_.size();
@@ -25,9 +17,7 @@ void OrderBook::validate_new_order(OrderId id, Quantity quantity) const {
         throw std::invalid_argument("quantity must be positive");
     }
     if (by_id_.find(id) != by_id_.end()) {
-        std::ostringstream oss;
-        oss << "duplicate order id: " << id;
-        throw std::invalid_argument(oss.str());
+        throw std::invalid_argument("duplicate order id");
     }
 }
 
@@ -205,35 +195,6 @@ BookSnapshot OrderBook::snapshot() const {
     }
 
     return shot;
-}
-
-std::vector<BookLevel> OrderBook::levels(Side side, std::size_t depth) const {
-    std::vector<BookLevel> out;
-    out.reserve(depth);
-
-    if (side == Side::Buy) {
-        for (const auto& [price, level] : bids_) {
-            if (out.size() == depth) {
-                break;
-            }
-            out.push_back(BookLevel{price, level.total_quantity, level.orders.size()});
-        }
-    } else {
-        for (const auto& [price, level] : asks_) {
-            if (out.size() == depth) {
-                break;
-            }
-            out.push_back(BookLevel{price, level.total_quantity, level.orders.size()});
-        }
-    }
-
-    return out;
-}
-
-void OrderBook::clear() {
-    bids_.clear();
-    asks_.clear();
-    by_id_.clear();
 }
 
 }  // namespace lob

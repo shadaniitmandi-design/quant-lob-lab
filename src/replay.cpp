@@ -177,7 +177,7 @@ int main(int argc, char** argv) {
             snapshots_out = &snapshots_file;
         }
 
-        lob::OrderBook book("SIM");
+        lob::OrderBook book;
         *trades_out << "ts,aggressing_id,resting_id,side,price,qty\n";
         if (snapshots_out != nullptr) {
             *snapshots_out << "ts,best_bid,best_bid_qty,best_ask,best_ask_qty,spread,mid,live_orders\n";

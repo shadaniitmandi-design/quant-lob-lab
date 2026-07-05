@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Tiny market-making backtest on top-of-book snapshots.
-
-This is intentionally conservative. It does not pretend to know queue position.
-It only assumes a fill when the next observed mid-price moves through the quote.
-"""
+"""Small backtest using top-of-book snapshots."""
 
 from __future__ import annotations
 
@@ -34,7 +30,7 @@ class Fill:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Backtest a simple top-of-book market maker.")
+    parser = argparse.ArgumentParser(description="Run a small market maker test.")
     parser.add_argument("snapshots", help="CSV produced by lob_replay --snapshots")
     parser.add_argument("--lot", type=int, default=1, help="quote size per fill")
     parser.add_argument("--max-inventory", type=int, default=12, help="absolute inventory cap")

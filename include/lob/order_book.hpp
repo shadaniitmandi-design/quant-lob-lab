@@ -2,28 +2,22 @@
 
 #include "lob/types.hpp"
 
-#include <deque>
 #include <functional>
 #include <list>
 #include <map>
-#include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace lob {
 
 class OrderBook {
 public:
-    explicit OrderBook(std::string symbol = "SIM");
-
     std::vector<Trade> add_limit(OrderId id, Side side, Price price, Quantity quantity, Timestamp timestamp);
     std::vector<Trade> add_market(OrderId id, Side side, Quantity quantity, Timestamp timestamp);
     bool cancel(OrderId id);
 
     BookSnapshot snapshot() const;
-    std::vector<BookLevel> levels(Side side, std::size_t depth) const;
     std::size_t live_order_count() const;
-    const std::string& symbol() const;
-    void clear();
 
 private:
     struct Level {
@@ -41,7 +35,6 @@ private:
         OrderIter iter;
     };
 
-    std::string symbol_;
     BidLevels bids_;
     AskLevels asks_;
     std::unordered_map<OrderId, Location> by_id_;

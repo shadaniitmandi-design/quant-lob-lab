@@ -1,79 +1,69 @@
-# Latency and Data Structure Notes
+# Notes
 
-This project is deliberately small enough to read in one sitting, but the data
-structures are the same ones I would reach for in a first version of a matching
-engine.
+These are the notes I kept while building the order book.
 
-## Price-Time Priority
+## Price priority
 
-The book keeps two sorted maps:
+The buy side is sorted from high price to low price.
 
-- bids: `std::map<Price, Level, std::greater<Price>>`
-- asks: `std::map<Price, Level, std::less<Price>>`
+The sell side is sorted from low price to high price.
 
-This makes the best bid and best ask available at `begin()`. Each price level
-stores a `std::list<Order>`, so resting orders are matched FIFO inside a level.
-That gives normal price-time priority:
+That means the best bid and best ask are always at the front of the two maps.
 
-1. better price wins first
-2. for equal price, older order wins first
+## Time priority
+
+At one price, orders are stored in a list.
+
+When two orders have the same price, the older one gets matched first.
 
 ## Cancellation
 
-Each live order id is stored in an `unordered_map<OrderId, Location>`. The
-location contains side, price, and a list iterator. That means cancellation does
-not scan the whole book:
+For cancellation, I store the order id in an `unordered_map`.
 
-- id lookup: average `O(1)`
-- erase from price level: `O(1)`
-- erase empty price level from the map: `O(log P)`
+The map tells me:
 
-The important trade-off is memory. Keeping an index costs extra memory per live
-order, but it keeps cancellation realistic. A book that scans for cancellation
-looks fine in toy demos and then collapses when cancel traffic gets heavy.
+- buy side or sell side
+- price level
+- iterator inside the list
+
+So I do not have to search the whole book when cancelling an order.
 
 ## Matching
 
-For a limit buy, the engine keeps consuming the lowest ask while `ask <= limit`.
-For a limit sell, it consumes the highest bid while `bid >= limit`.
+For a buy order:
 
-The trade price is always the resting order's price. This is the usual rule in
-continuous limit order books: the incoming order pays the price already shown in
-the book.
+- match while best ask is less than or equal to buy price
 
-## Price Representation
+For a sell order:
 
-Prices are signed integers in ticks. The code never uses floating point for book
-prices. That avoids rounding bugs such as `100.10 + 0.20` not being exactly
-representable in binary floating point.
+- match while best bid is greater than or equal to sell price
 
-The replay and benchmark examples use numbers like `10000`, which you can read
-as paise, cents, or basis ticks depending on the instrument.
+The trade happens at the resting order price.
 
-## Complexity Summary
+## Prices
 
-Let `P` be the number of live price levels and `K` be the number of resting
-orders touched by an incoming order.
+I used integer prices.
 
-| Operation | Expected cost |
+Example: `10000`, `10001`, `10002`.
+
+This is easier than using `double`, because floating point prices can have small
+rounding errors.
+
+## Rough costs
+
+| Operation | Cost |
 | --- | --- |
-| Add non-crossing limit order | `O(log P)` |
-| Market or crossing limit order | `O(K log P)` worst case across emptied levels |
-| Cancel by id | average `O(1)` plus `O(log P)` if the level is erased |
+| Add limit order | `O(log P)` |
+| Match order | depends on how many orders get filled |
+| Cancel order | average `O(1)` lookup |
 | Best bid / ask | `O(1)` |
 
-## Benchmark Caveats
+Here `P` is the number of price levels.
 
-The benchmark is useful for comparing local changes, not for claiming exchange
-grade performance. It runs a deterministic mix of limits, markets, and cancels
-on one thread. It does not include networking, binary decoding, risk checks,
-logging durability, or CPU pinning.
+## Things I can improve later
 
-Things I would try next:
-
-- switch from `std::map` to a price ladder when the instrument has a tight known
-  tick range
-- use a custom allocator for orders and price levels
-- write a binary event format and avoid CSV parsing in hot paths
-- add property tests that compare the engine against a slower reference model
-- collect latency percentiles instead of only throughput
+- add better tests
+- add more edge cases
+- try a price ladder instead of `std::map`
+- measure latency percentiles
+- write cleaner CSV parsing

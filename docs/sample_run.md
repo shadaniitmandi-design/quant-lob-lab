@@ -1,9 +1,8 @@
 # Sample Run
 
-These numbers are from a local run on Jul 5, 2026. Treat them as a sanity check,
-not a claim about production matching-engine latency.
+I ran this locally on Jul 5, 2026.
 
-## Build And Tests
+## Build and test
 
 ```bash
 make
@@ -16,13 +15,13 @@ Output:
 all order book tests passed
 ```
 
-## Small Replay And Backtest
+## Small example
 
 ```bash
 make example
 ```
 
-Backtest output:
+Output from the backtest script:
 
 ```text
 market-making backtest
@@ -40,15 +39,13 @@ average_spread_ticks=6.56
 max_drawdown_ticks=-8.50
 ```
 
-## Deterministic Benchmark
-
-Command:
+## Benchmark
 
 ```bash
 ./build/lob_bench --events 100000 --seed 42
 ```
 
-Output:
+One run gave:
 
 ```text
 events=100000
@@ -63,9 +60,9 @@ best_bid=10009 x 2
 best_ask=10011 x 36
 ```
 
-## Larger Generated Flow
+This number is not fixed. It changes with the machine and current load.
 
-Commands:
+## Generated data
 
 ```bash
 python3 tools/generate_order_flow.py data/generated_10k.csv --events 10000 --seed 11

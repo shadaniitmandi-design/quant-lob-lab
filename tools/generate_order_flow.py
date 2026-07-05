@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic order flow for the replay tool."""
+"""Generate order flow for the replay tool."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Generate a synthetic order stream.")
+    parser = argparse.ArgumentParser(description="Generate a fake order stream.")
     parser.add_argument("output", help="CSV path to write")
     parser.add_argument("--events", type=int, default=50000, help="number of events to generate")
     parser.add_argument("--seed", type=int, default=7, help="random seed")
@@ -31,7 +31,7 @@ def main() -> int:
         writer = csv.writer(f)
         writer.writerow(["ts", "action", "id", "side", "price", "qty"])
 
-        # Seed both sides of the book without crossing the spread.
+        # Put some orders on both sides first.
         for level in range(40):
             buy_price = args.mid - 10 - level
             sell_price = args.mid + 10 + level
@@ -47,7 +47,7 @@ def main() -> int:
             side = "B" if rng.random() < 0.5 else "S"
             qty = rng.randint(1, 40)
 
-            # The mid walks slowly so the stream does not become a one-way sweep.
+            # Move the middle price sometimes.
             if rng.random() < 0.03:
                 args.mid += rng.choice([-1, 1])
 
